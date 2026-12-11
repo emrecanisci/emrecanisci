@@ -26,9 +26,9 @@ small.hint{color:#666;text-align:center}
 <form id="login">
   <h2 style="margin:0;text-align:center">💬 Sohbet</h2>
   <input id="name" placeholder="Adın" required>
-  <input id="room" placeholder="Ortak gizli kod (ikiniz aynısını yazın)" required>
+  <input id="room" type="password" placeholder="Şifre" autocapitalize="off" autocomplete="off" required>
   <button>Gir</button>
-  <small class="hint">Mesajlar sunucuya gitmez, sadece iki telefon arasında gider. Konuşmak için ikiniz de sayfayı açık tutun.</small>
+  <small class="hint">Mesajlar sunucuya gitmez, sadece iki telefon arasında gider. Aynı şifreyi yazan kişiyle eşleşirsin.</small>
 </form>
 <div id="chat">
   <header><span>💬 Sohbet <span id="st">bağlanıyor…</span></span><button id="clr" type="button">Temizle</button></header>
@@ -54,7 +54,7 @@ const persist = () => kvSet(key, { msgs: msgs.slice(-300), pendingClear });
 if (name) $('name').value = name;
 if (room) $('room').value = room;
 if (name && room) start();
-$('login').onsubmit = e => { e.preventDefault(); name = $('name').value.trim(); room = $('room').value.trim().toLowerCase(); localStorage.setItem('name', name); localStorage.setItem('room', room); start(); };
+$('login').onsubmit = e => { e.preventDefault(); name = $('name').value.trim(); room = $('room').value.trim().toLocaleLowerCase('tr-TR'); localStorage.setItem('name', name); localStorage.setItem('room', room); start(); };
 
 function add(m) {
   const d = document.createElement('div');

@@ -31,15 +31,29 @@ small.hint{color:#666;text-align:center}
   <small class="hint">Mesajlar sunucuya gitmez, sadece iki telefon arasında gider. Aynı şifreyi yazan kişiyle eşleşirsin.</small>
 </form>
 <div id="chat">
-  <header><span>💬 Sohbet <span id="st">bağlanıyor…</span></span><span><button id="clr" type="button">Temizle</button> <button id="out" type="button" class="hb">Çıkış</button></span></header>
+  <header><span>💬 Sohbet <span id="st">bağlanıyor…</span> <span id="code" style="font-size:11px;opacity:.7"></span></span><span><button id="clr" type="button">Temizle</button> <button id="out" type="button" class="hb">Çıkış</button></span></header>
   <div id="msgs"></div>
   <form id="f"><button id="cam" type="button">📷</button><input id="file" type="file" accept="image/*" hidden><input id="t" placeholder="Mesaj yaz..." autocomplete="off"><button>Gönder</button></form>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let name = localStorage.getItem('name') || '', room = localStorage.getItem('room') || '';
 let key, msgs = [], pendingClear = false, conn = null, peer = null;
+
+// --- PeerJS: biri engelliyse diğer kaynaktan yükle ---
+function loadPeer() {
+  const urls = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'];
+  return new Promise(res => {
+    const next = i => {
+      if (window.Peer) return res(true);
+      if (i >= urls.length) return res(false);
+      const sc = document.createElement('script'); sc.src = urls[i];
+      sc.onload = () => res(!!window.Peer); sc.onerror = () => next(i + 1);
+      document.head.appendChild(sc);
+    };
+    next(0);
+  });
+}
 
 // --- depolama (IndexedDB, telefonda kalıcı) ---
 const idb = new Promise(r => {
@@ -53,8 +67,10 @@ const persist = () => kvSet(key, { msgs: msgs.slice(-300), pendingClear });
 
 if (name) $('name').value = name;
 if (room) $('room').value = room;
-if (name && room) start();
-$('login').onsubmit = e => { e.preventDefault(); name = $('name').value.trim(); room = $('room').value.trim().toLocaleLowerCase('tr-TR'); localStorage.setItem('name', name); localStorage.setItem('room', room); start(); };
+if (name && room) { room = norm(room); start(); }
+$('login').onsubmit = e => { e.preventDefault(); name = $('name').value.trim(); room = norm($('room').value); localStorage.setItem('name', name); localStorage.setItem('room', room); start(); };
+
+const norm = v => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/İ/g, 'i').toLowerCase().replace(/\s+/g, '');
 
 function add(m) {
   const d = document.createElement('div');
@@ -76,7 +92,11 @@ async function start() {
   key = [...new Uint8Array(buf)].slice(0, 10).map(b => b.toString(16).padStart(2, '0')).join('');
   const saved = await kvGet(key) || {}; msgs = saved.msgs || []; pendingClear = !!saved.pendingClear;
   $('login').style.display = 'none'; $('chat').style.display = 'flex';
-  render(); connect();
+  $('code').textContent = key.slice(0, 4);
+  render();
+  status('yükleniyor…');
+  if (!await loadPeer()) { status('bağlantı kütüphanesi yüklenemedi (internet/engel)'); return; }
+  connect();
 }
 
 // --- bağlantı: ilk giren id1, ikinci id2; id2 olan id1'e bağlanır ---
@@ -91,7 +111,7 @@ function connect(slot = 1) {
   peer.on('error', err => {
     if (err.type === 'unavailable-id') { peer.destroy(); setTimeout(() => connect(slot === 1 ? 2 : 1), slot === 2 ? 4000 : 0); }
     else if (err.type === 'peer-unavailable') { status('eşin bekleniyor…'); setTimeout(dial, 3000); }
-    else { status('bağlantı sorunu, tekrar deneniyor…'); setTimeout(() => { try { peer.destroy(); } catch {} connect(1); }, 5000); }
+    else { status('sorun: ' + err.type + ', tekrar deneniyor…'); setTimeout(() => { try { peer.destroy(); } catch {} connect(1); }, 5000); }
   });
   peer.on('disconnected', () => { try { peer.reconnect(); } catch {} });
 }
